@@ -234,10 +234,17 @@ func convertMarkdownToStorage(markdown string) (string, error) {
 		return "", fmt.Errorf("failed to convert markdown to HTML: %w", err)
 	}
 
+	// Convert macro markers back to Confluence macros. Markers in code are
+	// left as text, so this runs before code blocks become code macros.
+	withMacros, err := convertMarkersToMacros(buf.String())
+	if err != nil {
+		return "", fmt.Errorf("failed to convert macro markers: %w", err)
+	}
+
 	// Post-process: convert <pre><code> blocks to Confluence code macros so that
 	// code is rendered with syntax highlighting in Confluence instead of as plain
 	// preformatted text.
-	result := postprocessStorageContent(buf.String())
+	result := postprocessStorageContent(withMacros)
 
 	return result, nil
 }

@@ -97,6 +97,22 @@ chmod +x mock_editor.sh
 EDITOR=./mock_editor.sh confluence-cli update page --id <page-id> -m "Updated via opencode"
 ```
 
+### Macros in Markdown
+`get page --format md` and `update page` write Confluence macros other than code blocks (status, jira, expand, info, toc, ...) as markers, and `update page` turns them back into macros:
+```markdown
+Owner: {{status:title=IM|colour=Purple}}  See {{jira:server=System Jira|serverId=<id>|key=GSC-123}}
+
+{{expand:@data-layout=wide|title=More details}}
+
+Markdown content of the macro body.
+
+{{/expand}}
+```
+- Keep every marker you do not change exactly as it is, including `serverId` and `@` attributes.
+- A macro with a body starts and ends with a marker in a paragraph of its own (blank lines around it); the end marker is `{{/name}}`.
+- Parameters are `name=value` separated by `|`; `%`, `|`, `{`, `}` and `=` in a value are written as `%25`, `%7C`, `%7B`, `%7D` and `%3D`.
+- Markers inside code spans or code blocks stay as text.
+
 ### 4. Attaching Images
 To show an image (e.g. a `.png` diagram) on a page, upload it as an attachment first, then reference it by file name in the page markdown:
 ```bash

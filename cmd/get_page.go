@@ -308,6 +308,10 @@ func preprocessConfluenceContent(content string) string {
 		return fmt.Sprintf(`<pre><code>%s</code></pre>`, code)
 	})
 
+	// Convert the remaining macros (status, jira, expand, info, toc, ...) to
+	// markers, which markdown keeps as text.
+	content = convertMacrosToMarkers(content)
+
 	// First try to match images with alt text
 	content = acImagePatternWithAlt.ReplaceAllStringFunc(content, func(match string) string {
 		submatches := acImagePatternWithAlt.FindStringSubmatch(match)
