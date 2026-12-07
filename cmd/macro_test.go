@@ -57,6 +57,16 @@ func TestConvertMacrosToMarkers(t *testing.T) {
 			expected: `{{anchor:top}}`,
 		},
 		{
+			name:     "self-closing empty parameters do not swallow the parameters after them",
+			input:    `<ac:structured-macro ac:name="drawio"><ac:parameter ac:name="width">1081</ac:parameter><ac:parameter ac:name="links" /><ac:parameter ac:name="tbstyle" /><ac:parameter ac:name="height">341</ac:parameter></ac:structured-macro>`,
+			expected: `{{drawio:width=1081|links=|tbstyle=|height=341}}`,
+		},
+		{
+			name:     "self-closing empty parameter without a space",
+			input:    `<ac:structured-macro ac:name="drawio"><ac:parameter ac:name="links"/><ac:parameter ac:name="height">341</ac:parameter></ac:structured-macro>`,
+			expected: `{{drawio:links=|height=341}}`,
+		},
+		{
 			name:     "content without macros is unchanged",
 			input:    `<p>Plain {text}</p>`,
 			expected: `<p>Plain {text}</p>`,
@@ -140,6 +150,36 @@ func TestConvertMarkersToMacrosErrors(t *testing.T) {
 				t.Error("convertMarkersToMacros() expected an error")
 			}
 		})
+	}
+}
+
+func TestMacroRoundTripWithEmptyParameters(t *testing.T) {
+	// A draw.io macro as Confluence stores it: empty parameters are self-closing
+	// and are followed by parameters with a value.
+	storage := `<ac:structured-macro ac:name="drawio" ac:schema-version="1" data-layout="default"><ac:parameter ac:name="diagramName">database_tables.permission</ac:parameter><ac:parameter ac:name="width">1081</ac:parameter><ac:parameter ac:name="links" /><ac:parameter ac:name="tbstyle" /><ac:parameter ac:name="height">341</ac:parameter></ac:structured-macro><p>Text</p>`
+
+	markdown, err := convertStorageToMarkdown(storage)
+	if err != nil {
+		t.Fatalf("convertStorageToMarkdown() error = %v", err)
+	}
+	wantMarker := `{{drawio:@data-layout=default|diagramName=database\_tables.permission|width=1081|links=|tbstyle=|height=341}}`
+	if !strings.Contains(markdown, wantMarker) {
+		t.Errorf("markdown does not contain %q:\n%s", wantMarker, markdown)
+	}
+
+	got, err := convertMarkdownToStorage(markdown)
+	if err != nil {
+		t.Fatalf("convertMarkdownToStorage() error = %v", err)
+	}
+	want := `<ac:structured-macro ac:name="drawio" ac:schema-version="1" data-layout="default">` +
+		`<ac:parameter ac:name="diagramName">database_tables.permission</ac:parameter>` +
+		`<ac:parameter ac:name="width">1081</ac:parameter>` +
+		`<ac:parameter ac:name="links"></ac:parameter>` +
+		`<ac:parameter ac:name="tbstyle"></ac:parameter>` +
+		`<ac:parameter ac:name="height">341</ac:parameter>` +
+		`</ac:structured-macro>`
+	if !strings.Contains(got, want) {
+		t.Errorf("storage does not contain\n%s\ngot\n%s", want, got)
 	}
 }
 

@@ -30,8 +30,12 @@ var macroTagPattern = regexp.MustCompile(`<ac:structured-macro\b[^>]*?/>|<ac:str
 // macroAttributePattern matches an attribute of an XML element.
 var macroAttributePattern = regexp.MustCompile(`([\w:-]+)="([^"]*)"`)
 
-// macroParameterPattern matches a macro parameter element.
-var macroParameterPattern = regexp.MustCompile(`(?s)<ac:parameter\b([^>]*)>(.*?)</ac:parameter>|<ac:parameter\b([^>]*)/>`)
+// macroParameterPattern matches a macro parameter element. The attributes of
+// the first form cannot end with "/", so that an empty self-closing parameter
+// (such as <ac:parameter ac:name="links" />) is matched by the second form
+// instead of being read as an opening tag whose value runs into the
+// parameters after it.
+var macroParameterPattern = regexp.MustCompile(`(?s)<ac:parameter\b((?:[^>/]|/[^>])*)>(.*?)</ac:parameter>|<ac:parameter\b([^>]*)/>`)
 
 // macroParameterNamePattern extracts the name of a macro parameter from its attributes.
 var macroParameterNamePattern = regexp.MustCompile(`ac:name="([^"]*)"`)
