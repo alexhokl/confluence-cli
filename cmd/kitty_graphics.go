@@ -209,39 +209,54 @@ func buildAttachmentMaps(client *swagger.APIClient, ctx context.Context, pageID 
 
 // fetchAndDisplayImage downloads an image from a URL and displays it using Kitty graphics.
 func fetchAndDisplayImage(downloadLink string) error {
-	// Build the full URL using the organization from config
-	// The download link is relative to /wiki, e.g., /download/attachments/...
-	org := viper.GetString("organization")
-	imageURL := fmt.Sprintf("https://%s.atlassian.net/wiki%s", org, downloadLink)
-
-	// Create authenticated HTTP request
-	email := viper.GetString("email")
-	apiKey := viper.GetString("api_key")
-
-	req, err := http.NewRequest("GET", imageURL, nil)
+	imageData, err := downloadAttachment(
+		context.Background(),
+		&http.Client{},
+		confluenceBaseURL(),
+		viper.GetString("email"),
+		viper.GetString("api_key"),
+		downloadLink,
+	)
 	if err != nil {
-		return fmt.Errorf("failed to create request: %w", err)
-	}
-
-	req.SetBasicAuth(email, apiKey)
-
-	httpClient := &http.Client{}
-	resp, err := httpClient.Do(req)
-	if err != nil {
-		return fmt.Errorf("failed to fetch image: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("failed to fetch image: status %d", resp.StatusCode)
-	}
-
-	// Read image data
-	imageData, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return fmt.Errorf("failed to read image data: %w", err)
+		return err
 	}
 
 	// Display using Kitty graphics protocol
 	return displayImageKitty(imageData)
+}
+
+// confluenceBaseURL returns the base URL of the Confluence site in the
+// configured organization, e.g. https://my-org.atlassian.net/wiki.
+func confluenceBaseURL() string {
+	return fmt.Sprintf("https://%s.atlassian.net/wiki", viper.GetString("organization"))
+}
+
+// downloadAttachment downloads the content of an attachment. downloadLink is
+// relative to baseURL (the /wiki path), e.g. /download/attachments/...
+func downloadAttachment(
+	ctx context.Context,
+	httpClient *http.Client,
+	baseURL, email, apiKey, downloadLink string,
+) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+downloadLink, nil)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create request: %w", err)
+	}
+	req.SetBasicAuth(email, apiKey)
+
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("failed to download attachment: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("failed to download attachment: status %d", resp.StatusCode)
+	}
+
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read attachment: %w", err)
+	}
+	return data, nil
 }

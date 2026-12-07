@@ -21,6 +21,13 @@ import (
 
 var updatePageID int64
 var updatePageMessage string
+var updatePageFormat string
+
+// Formats of the content opened in the editor by "update page".
+const (
+	updateFormatMarkdown = "md"
+	updateFormatStorage  = "storage"
+)
 
 var updatePageCmd = &cobra.Command{
 	Use:   "page",
@@ -32,6 +39,11 @@ opens it in your default editor (specified by $EDITOR environment variable),
 and upon saving, converts the markdown back to Confluence storage format and
 updates the page if changes were made.
 
+With --format storage, the editor gets the page's Confluence storage format
+(XHTML) as it is, and the edited content is sent back unchanged. Use it for
+edits the markdown conversion cannot express or would alter, such as page
+links (ac:link), image sizes, table layouts and macro bodies.
+
 The editor is determined by the $EDITOR environment variable. If not set,
 the command will fail with an error.
 
@@ -40,7 +52,10 @@ Example:
   confluence-cli update page --id 12345
 
   # Update page with a version message
-  confluence-cli update page --id 12345 --message "Fixed typos"`,
+  confluence-cli update page --id 12345 --message "Fixed typos"
+
+  # Edit the storage format (XHTML) instead of markdown
+  confluence-cli update page --id 12345 --format storage`,
 	RunE: runUpdatePage,
 }
 
@@ -48,12 +63,17 @@ func init() {
 	updateCmd.AddCommand(updatePageCmd)
 	updatePageCmd.Flags().Int64VarP(&updatePageID, "id", "i", 0, "Page ID (required)")
 	updatePageCmd.Flags().StringVarP(&updatePageMessage, "message", "m", "", "Version message for the update")
+	updatePageCmd.Flags().StringVarP(&updatePageFormat, "format", "f", updateFormatMarkdown, "Format of the content to edit (md, storage)")
 	updatePageCmd.MarkFlagRequired("id")
 }
 
 func runUpdatePage(_ *cobra.Command, _ []string) error {
 	if updatePageID == 0 {
 		return fmt.Errorf("page ID is required")
+	}
+
+	if updatePageFormat != updateFormatMarkdown && updatePageFormat != updateFormatStorage {
+		return fmt.Errorf("invalid format %q: must be %s or %s", updatePageFormat, updateFormatMarkdown, updateFormatStorage)
 	}
 
 	// Check for $EDITOR environment variable
@@ -97,42 +117,16 @@ func runUpdatePage(_ *cobra.Command, _ []string) error {
 	storageBody := body.GetStorage()
 	originalStorage := storageBody.GetValue()
 
-	// Convert storage format to markdown
-	originalMarkdown, err := convertStorageToMarkdown(originalStorage)
+	newStorage, changed, err := editStorage(updatePageFormat, originalStorage, func(content string) (string, error) {
+		return openEditor(editor, content)
+	})
 	if err != nil {
-		return fmt.Errorf("failed to convert page to markdown: %w", err)
+		return err
 	}
-
-	// Open editor and get modified content
-	modifiedMarkdown, err := openEditor(editor, originalMarkdown)
-	if err != nil {
-		return fmt.Errorf("failed to edit content: %w", err)
-	}
-
-	// Convert markdown back to storage format
-	newStorage, err := convertMarkdownToStorage(modifiedMarkdown)
-	if err != nil {
-		return fmt.Errorf("failed to convert markdown to storage format: %w", err)
-	}
-
-	// Normalise the original storage through the same markdown round-trip so
-	// that the comparison is between two values produced by the same pipeline.
-	// Comparing raw markdown strings is insufficient: entities such as &amp; and
-	// &gt; are decoded to & and > by convertStorageToMarkdown, so the markdown
-	// strings can be identical while the resulting storage strings differ (the
-	// new pipeline unescapes those entities, the original does not).
-	normalizedOriginalStorage, err := convertMarkdownToStorage(originalMarkdown)
-	if err != nil {
-		return fmt.Errorf("failed to normalize original storage: %w", err)
-	}
-
-	// Check if content was modified
-	if normalizedOriginalStorage == newStorage {
+	if !changed {
 		fmt.Println("No changes detected, page not updated")
 		return nil
 	}
-
-	newStorage = restoreOriginalImages(newStorage, originalStorage)
 
 	// Prepare update request
 	newVersion := int32(currentVersionNumber + 1)
@@ -164,6 +158,53 @@ func runUpdatePage(_ *cobra.Command, _ []string) error {
 
 	fmt.Printf("Page '%s' (ID: %d) updated successfully (version %d)\n", pageTitle, updatePageID, newVersion)
 	return nil
+}
+
+// editStorage lets edit change the page content in the given format (md or
+// storage) and returns the new storage content and whether it differs from
+// originalStorage.
+func editStorage(format, originalStorage string, edit func(string) (string, error)) (string, bool, error) {
+	if format == updateFormatStorage {
+		modified, err := edit(originalStorage)
+		if err != nil {
+			return "", false, fmt.Errorf("failed to edit content: %w", err)
+		}
+		return modified, modified != originalStorage, nil
+	}
+
+	// Convert storage format to markdown
+	originalMarkdown, err := convertStorageToMarkdown(originalStorage)
+	if err != nil {
+		return "", false, fmt.Errorf("failed to convert page to markdown: %w", err)
+	}
+
+	modifiedMarkdown, err := edit(originalMarkdown)
+	if err != nil {
+		return "", false, fmt.Errorf("failed to edit content: %w", err)
+	}
+
+	// Convert markdown back to storage format
+	newStorage, err := convertMarkdownToStorage(modifiedMarkdown)
+	if err != nil {
+		return "", false, fmt.Errorf("failed to convert markdown to storage format: %w", err)
+	}
+
+	// Normalise the original storage through the same markdown round-trip so
+	// that the comparison is between two values produced by the same pipeline.
+	// Comparing raw markdown strings is insufficient: entities such as &amp; and
+	// &gt; are decoded to & and > by convertStorageToMarkdown, so the markdown
+	// strings can be identical while the resulting storage strings differ (the
+	// new pipeline unescapes those entities, the original does not).
+	normalizedOriginalStorage, err := convertMarkdownToStorage(originalMarkdown)
+	if err != nil {
+		return "", false, fmt.Errorf("failed to normalize original storage: %w", err)
+	}
+
+	if normalizedOriginalStorage == newStorage {
+		return "", false, nil
+	}
+
+	return restoreOriginalImages(newStorage, originalStorage), true, nil
 }
 
 // openEditor opens the specified editor with the content and returns the modified content.

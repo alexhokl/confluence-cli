@@ -71,7 +71,7 @@ func runCreateAttachment(_ *cobra.Command, _ []string) error {
 		return fmt.Errorf("file %s is a directory", createAttachmentFile)
 	}
 
-	baseURL := fmt.Sprintf("https://%s.atlassian.net/wiki", viper.GetString("organization"))
+	baseURL := confluenceBaseURL()
 
 	result, err := uploadAttachment(
 		context.Background(),

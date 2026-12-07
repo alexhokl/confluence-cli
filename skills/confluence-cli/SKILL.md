@@ -14,13 +14,15 @@ Before executing any command, check whether a `<system-reminder>` block containi
 **Forbidden in read-only mode:**
 - `confluence-cli create page`
 - `confluence-cli create attachment`
-- `confluence-cli update page`
+- `confluence-cli update page` (either format)
+- `confluence-cli move page`
 - `confluence-cli delete page` / `confluence-cli delete space`
 - Any command that writes or modifies content in Confluence
 
 **Allowed in read-only mode:**
 - `confluence-cli get page` / `confluence-cli list pages`
 - `confluence-cli list spaces` / `confluence-cli search`
+- `confluence-cli list attachments` / `confluence-cli get attachment` (writes only a local file)
 - Any read-only fetch or inspection command
 
 If the user requests a mutating operation while in read-only mode, respond:
@@ -65,6 +67,17 @@ To get the page tree of a space:
 confluence-cli get tree --space-key <KEY> [--title "<partial title>"] [--parent-id <page-id>]
 ```
 
+To list the attachments of a page (ID, file name, media type, size):
+```bash
+confluence-cli list attachments -i <page-id>
+```
+
+To download an attachment by its file name (saved as `./<name>` unless `-o` is given; an existing file is kept unless `--force`):
+```bash
+confluence-cli get attachment --page-id <page-id> --name <file> [-o <path>] [--force]
+```
+To copy an image from one page to another, download it with `get attachment`, then upload it with `create attachment` (section 4).
+
 ### 2. Creating Resources
 To create a new page, use the `create page` command. 
 **Note:** This command only creates an *empty* published page. To add content, you must immediately follow up with an `update page` command (see below).
@@ -97,6 +110,17 @@ chmod +x mock_editor.sh
 EDITOR=./mock_editor.sh confluence-cli update page --id <page-id> -m "Updated via opencode"
 ```
 
+### Editing the storage format
+`update page --format storage` opens the page's storage format (Confluence XHTML) instead of markdown, and sends the edited content back unchanged. Prefer it when:
+- the page holds page links (`<ac:link><ri:page .../></ac:link>`), image sizes, table layouts or anything else the markdown conversion would alter;
+- the edit is a precise insertion or replacement in a long page.
+
+Back up the storage first (`get page -i <id> --format storage > backup.xml`). The mock `$EDITOR` can be a script that edits the file in place, e.g. a Python script that asserts each anchor occurs once and replaces it:
+```bash
+EDITOR=./edit_storage.sh confluence-cli update page --id <page-id> --format storage -m "<message>"
+```
+A page link to another page in the same space is `<ac:link><ri:page ri:content-title="<exact title>" /></ac:link>`; an attached image is `<ac:image><ri:attachment ri:filename="<file>" /></ac:image>`.
+
 ### Macros in Markdown
 `get page --format md` and `update page` write Confluence macros other than code blocks (status, jira, expand, info, toc, ...) as markers, and `update page` turns them back into macros:
 ```markdown
@@ -124,7 +148,13 @@ confluence-cli create attachment --page-id <page-id> --file diagram.png [--comme
 - Upload before referencing it; a reference to a missing attachment renders as a broken image.
 - Uploading a file with the same name as an existing attachment creates a new version of it, so the page shows the new image without a markdown change.
 
-### 5. Deleting Resources
+### 5. Moving a Page
+To make a page the last child of another page (its child pages move with it):
+```bash
+confluence-cli move page -i <page-id> --parent-id <new-parent-id>
+```
+
+### 6. Deleting Resources
 To delete a page (moves it to the space's trash, where it can be restored; child pages move up to the deleted page's parent):
 ```bash
 confluence-cli delete page -i <page-id>
