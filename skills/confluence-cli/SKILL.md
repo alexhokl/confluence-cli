@@ -125,6 +125,16 @@ confluence-cli create attachment --page-id <page-id> --file diagram.png [--comme
 - Uploading a file with the same name as an existing attachment creates a new version of it, so the page shows the new image without a markdown change.
 
 ### 5. Deleting Resources
+To delete a page (moves it to the space's trash, where it can be restored; child pages move up to the deleted page's parent):
+```bash
+confluence-cli delete page -i <page-id>
+```
+
+To permanently delete (purge) a page that is already in the trash (requires admin privileges for the space):
+```bash
+confluence-cli delete page -i <page-id> --purge
+```
+
 To permanently delete a space (requires admin privileges for the space):
 ```bash
 confluence-cli delete space -k <space-key>
