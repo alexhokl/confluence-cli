@@ -25,8 +25,12 @@ var rootCmd = &cobra.Command{
 	PersistentPreRunE: validateConfiguration,
 }
 
+// Execute runs the root command and exits with status 1 if it fails.
+// Cobra has already printed the error to stderr by then.
 func Execute() {
-	rootCmd.Execute()
+	if err := rootCmd.Execute(); err != nil {
+		os.Exit(1)
+	}
 }
 
 func init() {
