@@ -111,3 +111,40 @@ func TestEditStorage(t *testing.T) {
 		})
 	}
 }
+
+func TestUpdatePageTitleFlag(t *testing.T) {
+	flag := updatePageCmd.Flags().Lookup("title")
+	if flag == nil {
+		t.Fatal("expected 'title' flag to exist")
+	}
+	if flag.Shorthand != "t" {
+		t.Errorf("expected shorthand 't', got '%s'", flag.Shorthand)
+	}
+	if flag.DefValue != "" {
+		t.Errorf("expected empty default, got %q", flag.DefValue)
+	}
+}
+
+func TestResolveTitle(t *testing.T) {
+	tests := []struct {
+		name        string
+		current     string
+		requested   string
+		want        string
+		wantRenamed bool
+	}{
+		{"no title given", "Old", "", "Old", false},
+		{"blank title given", "Old", "   ", "Old", false},
+		{"same title", "Old", "Old", "Old", false},
+		{"new title", "Old", "New", "New", true},
+		{"new title with spaces trimmed", "Old", "  New  ", "New", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, renamed := resolveTitle(tt.current, tt.requested)
+			if got != tt.want || renamed != tt.wantRenamed {
+				t.Errorf("resolveTitle(%q, %q) = (%q, %v), want (%q, %v)", tt.current, tt.requested, got, renamed, tt.want, tt.wantRenamed)
+			}
+		})
+	}
+}

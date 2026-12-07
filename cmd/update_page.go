@@ -22,6 +22,7 @@ import (
 var updatePageID int64
 var updatePageMessage string
 var updatePageFormat string
+var updatePageTitle string
 
 // Formats of the content opened in the editor by "update page".
 const (
@@ -44,6 +45,10 @@ With --format storage, the editor gets the page's Confluence storage format
 edits the markdown conversion cannot express or would alter, such as page
 links (ac:link), image sizes, table layouts and macro bodies.
 
+--title renames the page in the same update. To rename a page without
+editing its content, use an editor that leaves the file as it is:
+EDITOR=true confluence-cli update page -i <id> --title "<new title>".
+
 The editor is determined by the $EDITOR environment variable. If not set,
 the command will fail with an error.
 
@@ -55,7 +60,10 @@ Example:
   confluence-cli update page --id 12345 --message "Fixed typos"
 
   # Edit the storage format (XHTML) instead of markdown
-  confluence-cli update page --id 12345 --format storage`,
+  confluence-cli update page --id 12345 --format storage
+
+  # Rename the page without changing its content
+  EDITOR=true confluence-cli update page --id 12345 --title "New title"`,
 	RunE: runUpdatePage,
 }
 
@@ -64,6 +72,7 @@ func init() {
 	updatePageCmd.Flags().Int64VarP(&updatePageID, "id", "i", 0, "Page ID (required)")
 	updatePageCmd.Flags().StringVarP(&updatePageMessage, "message", "m", "", "Version message for the update")
 	updatePageCmd.Flags().StringVarP(&updatePageFormat, "format", "f", updateFormatMarkdown, "Format of the content to edit (md, storage)")
+	updatePageCmd.Flags().StringVarP(&updatePageTitle, "title", "t", "", "New title of the page (default: keep the current title)")
 	updatePageCmd.MarkFlagRequired("id")
 }
 
@@ -123,9 +132,13 @@ func runUpdatePage(_ *cobra.Command, _ []string) error {
 	if err != nil {
 		return err
 	}
-	if !changed {
+	newTitle, renamed := resolveTitle(pageTitle, updatePageTitle)
+	if !changed && !renamed {
 		fmt.Println("No changes detected, page not updated")
 		return nil
+	}
+	if !changed {
+		newStorage = originalStorage
 	}
 
 	// Prepare update request
@@ -143,7 +156,7 @@ func runUpdatePage(_ *cobra.Command, _ []string) error {
 	updateRequest := swagger.NewUpdatePageRequest(
 		strconv.FormatInt(updatePageID, 10),
 		string(pageStatus),
-		pageTitle,
+		newTitle,
 		swagger.PageBodyWriteAsCreatePageRequestBody(bodyWrite),
 		*version,
 	)
@@ -156,8 +169,21 @@ func runUpdatePage(_ *cobra.Command, _ []string) error {
 		return fmt.Errorf("failed to update page: %w", err)
 	}
 
-	fmt.Printf("Page '%s' (ID: %d) updated successfully (version %d)\n", pageTitle, updatePageID, newVersion)
+	if renamed {
+		fmt.Printf("Page '%s' (ID: %d) renamed to '%s'\n", pageTitle, updatePageID, newTitle)
+	}
+	fmt.Printf("Page '%s' (ID: %d) updated successfully (version %d)\n", newTitle, updatePageID, newVersion)
 	return nil
+}
+
+// resolveTitle returns the title to send with the update and whether it
+// renames the page. An empty or blank requested title keeps the current one.
+func resolveTitle(current, requested string) (string, bool) {
+	requested = strings.TrimSpace(requested)
+	if requested == "" || requested == current {
+		return current, false
+	}
+	return requested, true
 }
 
 // editStorage lets edit change the page content in the given format (md or

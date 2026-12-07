@@ -110,6 +110,12 @@ chmod +x mock_editor.sh
 EDITOR=./mock_editor.sh confluence-cli update page --id <page-id> -m "Updated via opencode"
 ```
 
+### Renaming a page
+`--title` renames the page in the same update as a content edit. To rename only, use an editor that leaves the file as it is:
+```bash
+EDITOR=true confluence-cli update page --id <page-id> --title "<new title>" -m "<message>"
+```
+
 ### Editing the storage format
 `update page --format storage` opens the page's storage format (Confluence XHTML) instead of markdown, and sends the edited content back unchanged. Prefer it when:
 - the page holds page links (`<ac:link><ri:page .../></ac:link>`), image sizes, table layouts or anything else the markdown conversion would alter;
