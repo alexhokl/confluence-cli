@@ -2,8 +2,11 @@ package cmd
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
 	"sort"
+	"strconv"
 
 	"github.com/alexhokl/confluence-cli/swagger"
 	"github.com/fatih/color"
@@ -22,9 +25,11 @@ var getTreeCmd = &cobra.Command{
 	Long: `Display a hierarchical tree view of all pages in a Confluence space.
 
 The tree shows the parent-child relationships between pages, with indentation
-indicating the nesting level.
+indicating the nesting level. Folders that contain pages are shown as
+"[folder] <title>", with their pages nested under them.
 
-If --parent-id is specified, only the subtree starting from that page will be shown.
+If --parent-id is specified, only the subtree starting from that page (or folder)
+will be shown.
 
 If --title is specified, only branches containing pages with matching titles
 (partial match, case-insensitive) will be shown. This includes the matching
@@ -50,7 +55,7 @@ func init() {
 	getTreeCmd.Flags().Int64Var(&getTreeSpaceID, "space-id", 0, "Space ID")
 	getTreeCmd.Flags().StringVarP(&getTreeSpaceKey, "space-key", "s", "", "Space key (e.g., MYSPACE)")
 	getTreeCmd.Flags().StringVarP(&getTreeTitle, "title", "t", "", "Filter by page title (partial match, case-insensitive)")
-	getTreeCmd.Flags().StringVarP(&getTreeParentID, "parent-id", "p", "", "Show subtree starting from this page ID")
+	getTreeCmd.Flags().StringVarP(&getTreeParentID, "parent-id", "p", "", "Show subtree starting from this page or folder ID")
 }
 
 func runGetTree(_ *cobra.Command, _ []string) error {
@@ -86,8 +91,14 @@ func runGetTree(_ *cobra.Command, _ []string) error {
 		return err
 	}
 
+	// Folders are not returned with the pages, so fetch the ones pages sit in
+	folders, err := fetchParentFolders(ctx, client, pages)
+	if err != nil {
+		return err
+	}
+
 	// Build and print the tree
-	printPageTree(pages, getTreeTitle, getTreeParentID)
+	printPageTree(pages, folders, getTreeTitle, getTreeParentID)
 	return nil
 }
 
@@ -130,18 +141,99 @@ func fetchAllPagesInSpace(ctx context.Context, client *swagger.APIClient, spaceI
 	return allPages, nil
 }
 
+// folderInfo holds the fields of a folder needed to place it in the tree.
+// It is decoded from the response body instead of swagger.CreateFolder200Response
+// because the API returns createdAt as a number, which the generated model
+// (expecting a date-time string) fails to decode.
+type folderInfo struct {
+	ID         string `json:"id"`
+	Title      string `json:"title"`
+	ParentID   string `json:"parentId"`
+	ParentType string `json:"parentType"`
+}
+
+// fetchParentFolders retrieves the folders that hold the given pages, including
+// folders nested in other folders. The API has no endpoint listing the folders of
+// a space, so folders are looked up one by one from the parent IDs of the pages.
+func fetchParentFolders(ctx context.Context, client *swagger.APIClient, pages []swagger.PageBulk) ([]folderInfo, error) {
+	known := make(map[string]bool)
+	for _, page := range pages {
+		known[page.GetId()] = true
+	}
+
+	// Queue the folder parents that are not already known
+	var queue []string
+	enqueue := func(parentID string, parentType string) {
+		if parentID == "" || parentType != string(swagger.PARENT_CONTENT_TYPE_FOLDER) || known[parentID] {
+			return
+		}
+		known[parentID] = true
+		queue = append(queue, parentID)
+	}
+	for _, page := range pages {
+		enqueue(page.GetParentId(), string(page.GetParentType()))
+	}
+
+	var folders []folderInfo
+	for len(queue) > 0 {
+		folderID := queue[0]
+		queue = queue[1:]
+
+		id, err := strconv.ParseInt(folderID, 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("invalid folder ID %q: %w", folderID, err)
+		}
+		folder, err := fetchFolder(ctx, client, id)
+		if err != nil {
+			return nil, fmt.Errorf("failed to fetch folder %s: %w", folderID, err)
+		}
+		folders = append(folders, folder)
+		enqueue(folder.ParentID, folder.ParentType)
+	}
+
+	return folders, nil
+}
+
+// fetchFolder retrieves a folder by ID. A decode error of the generated model is
+// ignored when the request succeeded, as the fields are read from the body.
+func fetchFolder(ctx context.Context, client *swagger.APIClient, id int64) (folderInfo, error) {
+	_, httpResp, err := client.FolderAPI.GetFolderById(ctx, id).Execute()
+	if httpResp == nil || httpResp.StatusCode >= 300 {
+		return folderInfo{}, err
+	}
+	body, readErr := io.ReadAll(httpResp.Body)
+	if readErr != nil {
+		return folderInfo{}, fmt.Errorf("failed to read response: %w", readErr)
+	}
+	var folder folderInfo
+	if jsonErr := json.Unmarshal(body, &folder); jsonErr != nil {
+		return folderInfo{}, fmt.Errorf("failed to decode folder: %w", jsonErr)
+	}
+	return folder, nil
+}
+
 // pageNode represents a node in the page tree.
 type pageNode struct {
 	id       string
 	title    string
+	folder   bool // the node is a folder, not a page
 	children []*pageNode
 	matched  bool // indicates if this node or any descendant matches the filter
 }
 
-// printPageTree builds a tree structure from pages and prints it.
-// If parentID is non-empty, only the subtree starting from that page is shown.
+// treeItem is a page or folder with its parent, used to build the tree.
+type treeItem struct {
+	id       string
+	title    string
+	parentID string
+	folder   bool
+}
+
+// printPageTree builds a tree structure from pages and the folders holding them,
+// and prints it.
+// If parentID is non-empty, only the subtree starting from that page or folder is shown.
 // If titleFilter is non-empty, only branches containing matching pages are shown.
-func printPageTree(pages []swagger.PageBulk, titleFilter string, parentID string) {
+func printPageTree(pages []swagger.PageBulk, folders []folderInfo, titleFilter string, parentID string) {
 	color.NoColor = noColor
 
 	if len(pages) == 0 {
@@ -149,18 +241,21 @@ func printPageTree(pages []swagger.PageBulk, titleFilter string, parentID string
 		return
 	}
 
-	// Create a map of page ID to page for quick lookup
-	pageMap := make(map[string]*swagger.PageBulk)
-	for i := range pages {
-		pageMap[pages[i].GetId()] = &pages[i]
+	items := make([]treeItem, 0, len(pages)+len(folders))
+	for _, page := range pages {
+		items = append(items, treeItem{id: page.GetId(), title: page.GetTitle(), parentID: page.GetParentId()})
+	}
+	for _, folder := range folders {
+		items = append(items, treeItem{id: folder.ID, title: folder.Title, parentID: folder.ParentID, folder: true})
 	}
 
-	// Create nodes for each page
+	// Create nodes for each page and folder
 	nodeMap := make(map[string]*pageNode)
-	for _, page := range pages {
-		nodeMap[page.GetId()] = &pageNode{
-			id:       page.GetId(),
-			title:    page.GetTitle(),
+	for _, item := range items {
+		nodeMap[item.id] = &pageNode{
+			id:       item.id,
+			title:    item.title,
+			folder:   item.folder,
 			children: make([]*pageNode, 0),
 			matched:  false,
 		}
@@ -168,12 +263,9 @@ func printPageTree(pages []swagger.PageBulk, titleFilter string, parentID string
 
 	// Build tree structure by linking children to parents
 	var rootNodes []*pageNode
-	for _, page := range pages {
-		node := nodeMap[page.GetId()]
-		pageParentID := ""
-		if page.HasParentId() {
-			pageParentID = page.GetParentId()
-		}
+	for _, item := range items {
+		node := nodeMap[item.id]
+		pageParentID := item.parentID
 
 		if pageParentID == "" {
 			// No parent - this is a root node
@@ -195,7 +287,7 @@ func printPageTree(pages []swagger.PageBulk, titleFilter string, parentID string
 	if parentID != "" {
 		parentNode, exists := nodeMap[parentID]
 		if !exists {
-			fmt.Printf("Page with ID '%s' not found in this space\n", parentID)
+			fmt.Printf("Page or folder with ID '%s' not found in this space\n", parentID)
 			return
 		}
 		// Use the parent node as the single root
@@ -273,6 +365,7 @@ func filterMatchedBranches(nodes []*pageNode) []*pageNode {
 			filteredNode := &pageNode{
 				id:       node.id,
 				title:    node.title,
+				folder:   node.folder,
 				children: filterMatchedBranches(node.children),
 				matched:  node.matched,
 			}
@@ -300,8 +393,12 @@ func printNode(node *pageNode, prefix string, isLast bool, yellow func(a ...inte
 		connector = "└── "
 	}
 
-	// Print this node with colored ID
-	fmt.Printf("%s%s%s %s\n", cyan(prefix), cyan(connector), node.title, yellow("(ID: "+node.id+")"))
+	// Print this node with colored ID; folders are marked so they are not taken for pages
+	title := node.title
+	if node.folder {
+		title = cyan("[folder]") + " " + title
+	}
+	fmt.Printf("%s%s%s %s\n", cyan(prefix), cyan(connector), title, yellow("(ID: "+node.id+")"))
 
 	// Determine the prefix for children
 	childPrefix := prefix

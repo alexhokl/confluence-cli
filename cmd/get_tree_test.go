@@ -236,7 +236,7 @@ func TestPrintPageTree(t *testing.T) {
 			r, w, _ := os.Pipe()
 			os.Stdout = w
 
-			printPageTree(tt.pages, "", "")
+			printPageTree(tt.pages, nil, "", "")
 
 			w.Close()
 			os.Stdout = oldStdout
@@ -418,7 +418,7 @@ func TestPrintPageTreeWithTitleFilter(t *testing.T) {
 			r, w, _ := os.Pipe()
 			os.Stdout = w
 
-			printPageTree(tt.pages, tt.titleFilter, "")
+			printPageTree(tt.pages, nil, tt.titleFilter, "")
 
 			w.Close()
 			os.Stdout = oldStdout
@@ -655,7 +655,7 @@ func TestPrintPageTreeOrphanedPages(t *testing.T) {
 	r, w, _ := os.Pipe()
 	os.Stdout = w
 
-	printPageTree(pages, "", "")
+	printPageTree(pages, nil, "", "")
 
 	w.Close()
 	os.Stdout = oldStdout
@@ -738,7 +738,7 @@ func TestPrintPageTreeWithParentID(t *testing.T) {
 				createPage("2", "Child", "1"),
 			},
 			parentID:         "999",
-			expectedOutput:   []string{"Page with ID '999' not found"},
+			expectedOutput:   []string{"Page or folder with ID '999' not found"},
 			unexpectedOutput: []string{"Root", "Child"},
 		},
 		{
@@ -760,7 +760,7 @@ func TestPrintPageTreeWithParentID(t *testing.T) {
 			r, w, _ := os.Pipe()
 			os.Stdout = w
 
-			printPageTree(tt.pages, "", tt.parentID)
+			printPageTree(tt.pages, nil, "", tt.parentID)
 
 			w.Close()
 			os.Stdout = oldStdout
@@ -816,7 +816,7 @@ func TestPrintPageTreeWithParentIDAndTitleFilter(t *testing.T) {
 	os.Stdout = w
 
 	// Show subtree from "Documentation" and filter by "guide"
-	printPageTree(pages, "guide", "2")
+	printPageTree(pages, nil, "guide", "2")
 
 	w.Close()
 	os.Stdout = oldStdout

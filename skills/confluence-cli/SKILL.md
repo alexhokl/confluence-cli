@@ -64,8 +64,9 @@ confluence-cli list spaces --limit <limit> --type <global|personal> --status <cu
 
 To get the page tree of a space:
 ```bash
-confluence-cli get tree --space-key <KEY> [--title "<partial title>"] [--parent-id <page-id>]
+confluence-cli get tree --space-key <KEY> [--title "<partial title>"] [--parent-id <page-or-folder-id>]
 ```
+Folders that hold pages appear as `[folder] <title> (ID: <id>)` with their pages nested under them; count pages with the lines that do not contain `[folder]`.
 
 To list the attachments of a page (ID, file name, media type, size):
 ```bash
