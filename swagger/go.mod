@@ -1,6 +1,6 @@
 module github.com/alexhokl/confluence-cli/swagger
 
-go 1.23.0
+go 1.27.5
 
 require (
 	github.com/stretchr/testify v1.10.0
