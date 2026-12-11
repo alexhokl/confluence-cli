@@ -5,24 +5,33 @@ import (
 	"context"
 	"fmt"
 	stdhtml "html"
+	"io"
 	"os"
-	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 
-	"github.com/alexhokl/confluence-cli/swagger"
+	"github.com/alexhokl/helper/cli"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/renderer/html"
+
+	"github.com/alexhokl/confluence-cli/swagger"
 )
 
 var updatePageID int64
 var updatePageMessage string
 var updatePageFormat string
 var updatePageTitle string
+var updatePageContentFile string
+var updatePageNoEdit bool
+
+// stdinContentFile is the --content-file value that reads the content from
+// standard input.
+const stdinContentFile = "-"
 
 // Formats of the content opened in the editor by "update page".
 const (
@@ -46,11 +55,16 @@ edits the markdown conversion cannot express or would alter, such as page
 links (ac:link), image sizes, table layouts and macro bodies.
 
 --title renames the page in the same update. To rename a page without
-editing its content, use an editor that leaves the file as it is:
-EDITOR=true confluence-cli update page -i <id> --title "<new title>".
+editing its content, add --no-edit.
 
-The editor is determined by the $EDITOR environment variable. If not set,
-the command will fail with an error.
+--content-file takes the new content, in the chosen --format, from a file
+(or from standard input with "-") instead of opening an editor, for scripts
+and agents.
+
+Otherwise the editor is determined by the $EDITOR environment variable, which
+may be a name or a path of one of the supported terminal editors (editor,
+emacs, helix, hx, kak, micro, nano, nvim, vi, vim). If it is not set or not
+supported, the command fails with an error.
 
 Example:
   # Update page with ID 12345
@@ -63,7 +77,13 @@ Example:
   confluence-cli update page --id 12345 --format storage
 
   # Rename the page without changing its content
-  EDITOR=true confluence-cli update page --id 12345 --title "New title"`,
+  confluence-cli update page --id 12345 --title "New title" --no-edit
+
+  # Replace the content with a markdown file, without an editor
+  confluence-cli update page --id 12345 --content-file page.md
+
+  # Replace the storage format (XHTML) from standard input
+  edit_storage.sh | confluence-cli update page --id 12345 --format storage --content-file -`,
 	RunE: runUpdatePage,
 }
 
@@ -73,6 +93,9 @@ func init() {
 	updatePageCmd.Flags().StringVarP(&updatePageMessage, "message", "m", "", "Version message for the update")
 	updatePageCmd.Flags().StringVarP(&updatePageFormat, "format", "f", updateFormatMarkdown, "Format of the content to edit (md, storage)")
 	updatePageCmd.Flags().StringVarP(&updatePageTitle, "title", "t", "", "New title of the page (default: keep the current title)")
+	updatePageCmd.Flags().StringVar(&updatePageContentFile, "content-file", "", "Read the new content (in --format) from this file, or '-' for standard input, instead of opening an editor")
+	updatePageCmd.Flags().BoolVar(&updatePageNoEdit, "no-edit", false, "Keep the content unchanged, e.g. to rename the page with --title")
+	updatePageCmd.MarkFlagsMutuallyExclusive("content-file", "no-edit")
 	updatePageCmd.MarkFlagRequired("id")
 }
 
@@ -85,10 +108,15 @@ func runUpdatePage(_ *cobra.Command, _ []string) error {
 		return fmt.Errorf("invalid format %q: must be %s or %s", updatePageFormat, updateFormatMarkdown, updateFormatStorage)
 	}
 
-	// Check for $EDITOR environment variable
-	editor := os.Getenv("EDITOR")
-	if editor == "" {
-		return fmt.Errorf("$EDITOR environment variable is not set")
+	if updatePageContentFile != "" && updatePageNoEdit {
+		return fmt.Errorf("--content-file and --no-edit cannot be used together")
+	}
+
+	// Fail before any API call when the editor is needed but unusable.
+	if updatePageContentFile == "" && !updatePageNoEdit {
+		if _, err := cli.ResolveEditor(os.Getenv(cli.EditorEnvironmentVariable)); err != nil {
+			return err
+		}
 	}
 
 	ctx := context.Background()
@@ -126,11 +154,12 @@ func runUpdatePage(_ *cobra.Command, _ []string) error {
 	storageBody := body.GetStorage()
 	originalStorage := storageBody.GetValue()
 
-	newStorage, changed, err := editStorage(updatePageFormat, originalStorage, func(content string) (string, error) {
-		return openEditor(editor, content)
-	})
-	if err != nil {
-		return err
+	newStorage, changed := originalStorage, false
+	if !updatePageNoEdit {
+		newStorage, changed, err = editStorage(updatePageFormat, originalStorage, contentEditor(updatePageContentFile, os.Stdin))
+		if err != nil {
+			return err
+		}
 	}
 	newTitle, renamed := resolveTitle(pageTitle, updatePageTitle)
 	if !changed && !renamed {
@@ -233,8 +262,35 @@ func editStorage(format, originalStorage string, edit func(string) (string, erro
 	return restoreOriginalImages(newStorage, originalStorage), true, nil
 }
 
-// openEditor opens the specified editor with the content and returns the modified content.
-func openEditor(editor, content string) (string, error) {
+// contentEditor returns the function that turns the current content into the
+// new one: reading contentFile (or stdin when it is "-") if it is set, and
+// opening $EDITOR otherwise.
+func contentEditor(contentFile string, stdin io.Reader) func(string) (string, error) {
+	switch contentFile {
+	case "":
+		return openEditor
+	case stdinContentFile:
+		return func(string) (string, error) {
+			content, err := io.ReadAll(stdin)
+			if err != nil {
+				return "", fmt.Errorf("failed to read content from standard input: %w", err)
+			}
+			return string(content), nil
+		}
+	default:
+		return func(string) (string, error) {
+			content, err := os.ReadFile(filepath.Clean(contentFile))
+			if err != nil {
+				return "", fmt.Errorf("failed to read content file: %w", err)
+			}
+			return string(content), nil
+		}
+	}
+}
+
+// openEditor opens content in the editor named by $EDITOR and returns the
+// modified content.
+func openEditor(content string) (string, error) {
 	// Create a temporary file
 	tmpFile, err := os.CreateTemp("", "confluence-page-*.md")
 	if err != nil {
@@ -251,13 +307,8 @@ func openEditor(editor, content string) (string, error) {
 	tmpFile.Close()
 
 	// Open editor
-	cmd := exec.Command(editor, tmpPath)
-	cmd.Stdin = os.Stdin
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-
-	if err := cmd.Run(); err != nil {
-		return "", fmt.Errorf("editor exited with error: %w", err)
+	if err := cli.EditFile(tmpPath); err != nil {
+		return "", err
 	}
 
 	// Read modified content

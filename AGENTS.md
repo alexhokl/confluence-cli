@@ -21,6 +21,7 @@ This project uses [Task](https://taskfile.dev/) as the build runner (alternative
 | `task build` | Build the CLI binary |
 | `task install` | Install the CLI binary to $GOPATH/bin |
 | `task test` | Run all tests |
+| `task sec` | Security check with gosec |
 | `task coverage` | Run tests with coverage summary |
 | `task coverage-html` | Generate HTML coverage report |
 | `task open-coverage-html` | Generate and open HTML coverage report in browser |

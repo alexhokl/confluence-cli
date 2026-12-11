@@ -16,6 +16,11 @@ tasks:
     cmds:
       - go test ./...
 
+  sec:
+    desc: Security check
+    cmds:
+      - gosec ./...
+
   coverage:
     desc: Run tests with coverage
     cmds:

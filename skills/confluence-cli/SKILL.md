@@ -88,43 +88,33 @@ confluence-cli create page -t "<page title>" --space-key <KEY>
 *Optional flags:* `--space-id <id>`, `--parent-id <id>` (to create as a child page).
 
 ### 3. Updating Resources (IMPORTANT NON-INTERACTIVE WORKFLOW)
-The `update page` command works by converting Confluence storage format to Markdown, opening it in a text editor (via the `$EDITOR` environment variable), and converting it back upon save. 
-
-Because `opencode` is non-interactive, **you cannot use interactive editors like `vim` or `nano`**. Instead, you must mock the `$EDITOR` using a bash script that overwrites the provided file path with your new Markdown content.
+`update page` replaces a page's content. As an agent, always pass the new content with `--content-file <path>` (or `--content-file -` for standard input); this skips the interactive editor, which only runs for a human at a terminal. The content is Markdown by default and storage format (Confluence XHTML) with `--format storage`; it replaces the whole page body.
 
 **Example Agent Workflow for Updating a Page:**
 ```bash
-# 1. Write the new markdown content to a file
-cat << 'EOF' > new_content.md
-# Updated Page Title
-Here is the new content formatted in **Markdown**.
-EOF
+# 1. Start from the current content
+confluence-cli get page -i <page-id> --format md --no-images > page.md
 
-# 2. Create a mock editor script that dumps the new content into the file path passed by the CLI
-cat << 'EOF' > mock_editor.sh
-#!/bin/bash
-cat new_content.md > "$1"
-EOF
-chmod +x mock_editor.sh
-
-# 3. Run the update command using the mock editor
-EDITOR=./mock_editor.sh confluence-cli update page --id <page-id> -m "Updated via opencode"
+# 2. Edit page.md, then send it back
+confluence-cli update page --id <page-id> --content-file page.md -m "<message>"
 ```
 
 ### Renaming a page
-`--title` renames the page in the same update as a content edit. To rename only, use an editor that leaves the file as it is:
+`--title` renames the page, together with `--content-file` or, to rename only, with `--no-edit`:
 ```bash
-EDITOR=true confluence-cli update page --id <page-id> --title "<new title>" -m "<message>"
+confluence-cli update page --id <page-id> --title "<new title>" --no-edit -m "<message>"
 ```
 
 ### Editing the storage format
-`update page --format storage` opens the page's storage format (Confluence XHTML) instead of markdown, and sends the edited content back unchanged. Prefer it when:
+`update page --format storage` takes the page's storage format (Confluence XHTML) instead of markdown, and sends it unchanged. Prefer it when:
 - the page holds page links (`<ac:link><ri:page .../></ac:link>`), image sizes, table layouts or anything else the markdown conversion would alter;
 - the edit is a precise insertion or replacement in a long page.
 
-Back up the storage first (`get page -i <id> --format storage > backup.xml`). The mock `$EDITOR` can be a script that edits the file in place, e.g. a Python script that asserts each anchor occurs once and replaces it:
+Back up the storage first and edit a copy, e.g. with a Python script that asserts each anchor occurs once and replaces it:
 ```bash
-EDITOR=./edit_storage.sh confluence-cli update page --id <page-id> --format storage -m "<message>"
+confluence-cli get page -i <page-id> --format storage > backup.xml
+cp backup.xml page.xml   # edit page.xml
+confluence-cli update page --id <page-id> --format storage --content-file page.xml -m "<message>"
 ```
 A page link to another page in the same space is `<ac:link><ri:page ri:content-title="<exact title>" /></ac:link>`; an attached image is `<ac:image><ri:attachment ri:filename="<file>" /></ac:image>`.
 

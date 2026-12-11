@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -158,106 +159,63 @@ func TestConvertMarkdownToStorage(t *testing.T) {
 	}
 }
 
+// useFakeEditor puts a fake "vi" running script on PATH and points $EDITOR at
+// it, as the supported-editor check only runs known editor names.
+func useFakeEditor(t *testing.T, script string) {
+	t.Helper()
+	binDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(binDir, "vi"), []byte(script), 0o700); err != nil {
+		t.Fatalf("failed to write fake editor: %v", err)
+	}
+	t.Setenv("PATH", binDir)
+	t.Setenv("EDITOR", "vi")
+}
+
 func TestOpenEditor(t *testing.T) {
-	// Test with a simple editor command that just returns the content unchanged
+	// An editor that keeps the file unchanged.
+	useFakeEditor(t, "#!/bin/sh\nexit 0\n")
+
 	content := "test content"
-
-	// Create a simple script that echoes content back
-	tmpScript, err := os.CreateTemp("", "test-editor-*.sh")
+	result, err := openEditor(content)
 	if err != nil {
-		t.Fatalf("failed to create temp script: %v", err)
+		t.Fatalf("openEditor() unexpected error: %v", err)
 	}
-	defer os.Remove(tmpScript.Name())
-
-	// Write a script that does nothing (keeps file unchanged)
-	script := "#!/bin/sh\nexit 0\n"
-	if _, err := tmpScript.WriteString(script); err != nil {
-		t.Fatalf("failed to write script: %v", err)
-	}
-	tmpScript.Close()
-
-	// Make script executable
-	if err := os.Chmod(tmpScript.Name(), 0755); err != nil {
-		t.Fatalf("failed to chmod script: %v", err)
-	}
-
-	// Test openEditor with our fake editor
-	result, err := openEditor(tmpScript.Name(), content)
-	if err != nil {
-		t.Errorf("openEditor() unexpected error: %v", err)
-		return
-	}
-
 	if result != content {
 		t.Errorf("openEditor() = %q, want %q", result, content)
 	}
 }
 
 func TestOpenEditorWithModification(t *testing.T) {
-	content := "original content"
-	expectedContent := "modified content\n"
+	// An editor that overwrites the file.
+	useFakeEditor(t, "#!/bin/sh\necho \"modified content\" > \"$1\"\nexit 0\n")
 
-	// Create a script that modifies the file
-	tmpScript, err := os.CreateTemp("", "test-editor-*.sh")
+	result, err := openEditor("original content")
 	if err != nil {
-		t.Fatalf("failed to create temp script: %v", err)
+		t.Fatalf("openEditor() unexpected error: %v", err)
 	}
-	defer os.Remove(tmpScript.Name())
-
-	// Write a script that overwrites the file content
-	script := `#!/bin/sh
-echo "modified content" > "$1"
-exit 0
-`
-	if _, err := tmpScript.WriteString(script); err != nil {
-		t.Fatalf("failed to write script: %v", err)
-	}
-	tmpScript.Close()
-
-	// Make script executable
-	if err := os.Chmod(tmpScript.Name(), 0755); err != nil {
-		t.Fatalf("failed to chmod script: %v", err)
-	}
-
-	// Test openEditor with our modifying editor
-	result, err := openEditor(tmpScript.Name(), content)
-	if err != nil {
-		t.Errorf("openEditor() unexpected error: %v", err)
-		return
-	}
-
-	if result != expectedContent {
-		t.Errorf("openEditor() = %q, want %q", result, expectedContent)
+	if want := "modified content\n"; result != want {
+		t.Errorf("openEditor() = %q, want %q", result, want)
 	}
 }
 
 func TestOpenEditorError(t *testing.T) {
-	content := "test content"
+	useFakeEditor(t, "#!/bin/sh\nexit 1\n")
 
-	// Create a script that exits with error
-	tmpScript, err := os.CreateTemp("", "test-editor-*.sh")
-	if err != nil {
-		t.Fatalf("failed to create temp script: %v", err)
-	}
-	defer os.Remove(tmpScript.Name())
-
-	script := "#!/bin/sh\nexit 1\n"
-	if _, err := tmpScript.WriteString(script); err != nil {
-		t.Fatalf("failed to write script: %v", err)
-	}
-	tmpScript.Close()
-
-	if err := os.Chmod(tmpScript.Name(), 0755); err != nil {
-		t.Fatalf("failed to chmod script: %v", err)
-	}
-
-	// Test openEditor with failing editor
-	_, err = openEditor(tmpScript.Name(), content)
+	_, err := openEditor("test content")
 	if err == nil {
-		t.Error("openEditor() expected error for failing editor, got nil")
+		t.Fatal("openEditor() expected error for failing editor, got nil")
 	}
-	if !strings.Contains(err.Error(), "editor exited with error") {
-		t.Errorf("openEditor() error = %q, want error containing 'editor exited with error'", err.Error())
+	if !strings.Contains(err.Error(), "exited with error") {
+		t.Errorf("openEditor() error = %q, want error containing 'exited with error'", err.Error())
+	}
+}
+
+func TestOpenEditorUnsupportedEditor(t *testing.T) {
+	t.Setenv("EDITOR", "./mock_editor.sh")
+
+	_, err := openEditor("test content")
+	if err == nil || !strings.Contains(err.Error(), "unsupported EDITOR") {
+		t.Fatalf("openEditor() error = %v, want unsupported EDITOR error", err)
 	}
 }
 

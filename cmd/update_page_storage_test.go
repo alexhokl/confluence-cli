@@ -2,6 +2,8 @@ package cmd
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -146,5 +148,77 @@ func TestResolveTitle(t *testing.T) {
 				t.Errorf("resolveTitle(%q, %q) = (%q, %v), want (%q, %v)", tt.current, tt.requested, got, renamed, tt.want, tt.wantRenamed)
 			}
 		})
+	}
+}
+
+func TestUpdatePageContentFlags(t *testing.T) {
+	for _, name := range []string{"content-file", "no-edit"} {
+		if updatePageCmd.Flags().Lookup(name) == nil {
+			t.Errorf("expected %q flag to exist", name)
+		}
+	}
+}
+
+func TestRunUpdatePageContentFileAndNoEdit(t *testing.T) {
+	originalID, originalFile, originalNoEdit := updatePageID, updatePageContentFile, updatePageNoEdit
+	defer func() {
+		updatePageID, updatePageContentFile, updatePageNoEdit = originalID, originalFile, originalNoEdit
+	}()
+
+	updatePageID = 123
+	updatePageContentFile = "page.md"
+	updatePageNoEdit = true
+	err := runUpdatePage(nil, nil)
+	if err == nil || !strings.Contains(err.Error(), "cannot be used together") {
+		t.Fatalf("expected mutually exclusive error, got %v", err)
+	}
+}
+
+func TestRunUpdatePageUnsupportedEditor(t *testing.T) {
+	originalID, originalFile, originalNoEdit := updatePageID, updatePageContentFile, updatePageNoEdit
+	defer func() {
+		updatePageID, updatePageContentFile, updatePageNoEdit = originalID, originalFile, originalNoEdit
+	}()
+	t.Setenv("EDITOR", "true")
+
+	updatePageID = 123
+	updatePageContentFile = ""
+	updatePageNoEdit = false
+	err := runUpdatePage(nil, nil)
+	if err == nil || !strings.Contains(err.Error(), "unsupported EDITOR") {
+		t.Fatalf("expected unsupported EDITOR error before any API call, got %v", err)
+	}
+}
+
+func TestContentEditor(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "page.md")
+	if err := os.WriteFile(path, []byte("# From file\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := contentEditor(path, nil)("ignored current content")
+	if err != nil || got != "# From file\n" {
+		t.Errorf("content file: got %q, %v", got, err)
+	}
+
+	got, err = contentEditor(stdinContentFile, strings.NewReader("from stdin"))("ignored")
+	if err != nil || got != "from stdin" {
+		t.Errorf("stdin: got %q, %v", got, err)
+	}
+
+	if _, err := contentEditor(filepath.Join(t.TempDir(), "missing.md"), nil)("x"); err == nil {
+		t.Error("missing content file: expected error")
+	}
+}
+
+func TestEditStorageWithContentFile(t *testing.T) {
+	// --content-file with --format storage sends the file as the new storage.
+	path := filepath.Join(t.TempDir(), "page.xhtml")
+	if err := os.WriteFile(path, []byte("<p>new</p>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, changed, err := editStorage(updateFormatStorage, "<p>old</p>", contentEditor(path, nil))
+	if err != nil || !changed || got != "<p>new</p>" {
+		t.Errorf("editStorage() = %q, %v, %v", got, changed, err)
 	}
 }
