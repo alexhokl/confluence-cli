@@ -8,7 +8,7 @@ import (
 	"image"
 	_ "image/gif"
 	_ "image/jpeg"
-	_ "image/png"
+	"image/png"
 	"io"
 	"net/http"
 	"os"
@@ -57,16 +57,21 @@ func displayImageKitty(imageData []byte) error {
 		return fmt.Errorf("failed to decode image: %w", err)
 	}
 
-	// Determine the format code for Kitty protocol
-	var formatCode int
+	// The Kitty protocol takes PNG data (f=100), so JPEG and GIF images are
+	// re-encoded as PNG.
+	const formatCode = 100
 	switch format {
 	case "png":
-		formatCode = 100 // PNG format
-	case "jpeg":
-		formatCode = 100 // We'll need to re-encode as PNG or use raw
-		// For simplicity, we'll use raw RGBA for JPEG
-	case "gif":
-		formatCode = 100 // GIF also needs conversion
+	case "jpeg", "gif":
+		decoded, _, err := image.Decode(bytes.NewReader(imageData))
+		if err != nil {
+			return fmt.Errorf("failed to decode image: %w", err)
+		}
+		var buf bytes.Buffer
+		if err := png.Encode(&buf, decoded); err != nil {
+			return fmt.Errorf("failed to convert %s image to PNG: %w", format, err)
+		}
+		imageData = buf.Bytes()
 	default:
 		return fmt.Errorf("unsupported image format: %s", format)
 	}
