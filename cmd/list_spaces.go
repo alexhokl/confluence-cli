@@ -79,17 +79,6 @@ func runListSpaces(_ *cobra.Command, _ []string) error {
 	return nil
 }
 
-func newAPIClient() *swagger.APIClient {
-	cfg := swagger.NewConfiguration()
-	org := viper.GetString("organization")
-	cfg.Servers = swagger.ServerConfigurations{
-		swagger.ServerConfiguration{
-			URL: fmt.Sprintf("https://%s.atlassian.net/wiki/api/v2", org),
-		},
-	}
-	return swagger.NewAPIClient(cfg)
-}
-
 func extractCursor(nextURL string) (string, error) {
 	parsed, err := url.Parse(nextURL)
 	if err != nil {

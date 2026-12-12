@@ -225,12 +225,6 @@ func fetchAndDisplayImage(downloadLink string) error {
 	return displayImageKitty(imageData)
 }
 
-// confluenceBaseURL returns the base URL of the Confluence site in the
-// configured organization, e.g. https://my-org.atlassian.net/wiki.
-func confluenceBaseURL() string {
-	return fmt.Sprintf("https://%s.atlassian.net/wiki", viper.GetString("organization"))
-}
-
 // downloadAttachment downloads the content of an attachment. downloadLink is
 // relative to baseURL (the /wiki path), e.g. /download/attachments/...
 func downloadAttachment(

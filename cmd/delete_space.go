@@ -33,8 +33,7 @@ func runDeleteSpace(_ *cobra.Command, _ []string) error {
 	}
 
 	// Use the legacy v1 API as v2 API doesn't support space deletion
-	org := viper.GetString("organization")
-	url := fmt.Sprintf("https://%s.atlassian.net/wiki/rest/api/space/%s", org, deleteSpaceKey)
+	url := fmt.Sprintf("%s/rest/api/space/%s", confluenceBaseURL(), deleteSpaceKey)
 
 	req, err := http.NewRequest(http.MethodDelete, url, nil)
 	if err != nil {

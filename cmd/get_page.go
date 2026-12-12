@@ -99,7 +99,7 @@ func runGetPage(_ *cobra.Command, _ []string) error {
 		links := result.GetLinks()
 		base := links.GetBase()
 		if base == "" {
-			base = fmt.Sprintf("https://%s.atlassian.net/wiki", viper.GetString("organization"))
+			base = confluenceBaseURL()
 		}
 
 		spaceKey, err := getSpaceKey(ctx, client, result.GetSpaceId())
@@ -108,7 +108,7 @@ func runGetPage(_ *cobra.Command, _ []string) error {
 		}
 
 		pageURL := fmt.Sprintf("%s/spaces/%s/pages/%d", base, spaceKey, getPageOpts.id)
-		return openInBrowser(pageURL)
+		return openURL(pageURL)
 	}
 
 	// Check if we should show images (default: yes, unless --no-images or terminal doesn't support it)
@@ -152,6 +152,10 @@ func getSpaceKey(ctx context.Context, client *swagger.APIClient, spaceID string)
 	}
 	return space.GetKey(), nil
 }
+
+// openURL opens a URL for the user; tests replace it to avoid launching a
+// browser.
+var openURL = openInBrowser
 
 // openInBrowser opens the given URL in the default web browser.
 func openInBrowser(url string) error {
