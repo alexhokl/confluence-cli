@@ -59,7 +59,9 @@ tasks:
 
   sec:
     desc: Security check
-    cmd: gosec -exclude-generated ./...
+    # The generated swagger client is excluded: gosec fails to type-check it
+    # (spurious "undefined" errors) and it is not hand maintained.
+    cmd: gosec -exclude-generated -exclude-dir=swagger ./...
 
   vuln:
     desc: Check dependencies for known vulnerabilities
