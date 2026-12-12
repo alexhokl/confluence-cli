@@ -96,7 +96,7 @@ func init() {
 	updatePageCmd.Flags().StringVar(&updatePageContentFile, "content-file", "", "Read the new content (in --format) from this file, or '-' for standard input, instead of opening an editor")
 	updatePageCmd.Flags().BoolVar(&updatePageNoEdit, "no-edit", false, "Keep the content unchanged, e.g. to rename the page with --title")
 	updatePageCmd.MarkFlagsMutuallyExclusive("content-file", "no-edit")
-	updatePageCmd.MarkFlagRequired("id")
+	_ = updatePageCmd.MarkFlagRequired("id")
 }
 
 func runUpdatePage(_ *cobra.Command, _ []string) error {
@@ -301,10 +301,12 @@ func openEditor(content string) (string, error) {
 
 	// Write content to temporary file
 	if _, err := tmpFile.WriteString(content); err != nil {
-		tmpFile.Close()
+		_ = tmpFile.Close()
 		return "", fmt.Errorf("failed to write to temporary file: %w", err)
 	}
-	tmpFile.Close()
+	if err := tmpFile.Close(); err != nil {
+		return "", fmt.Errorf("failed to close temporary file: %w", err)
+	}
 
 	// Open editor
 	if err := cli.EditFile(tmpPath); err != nil {

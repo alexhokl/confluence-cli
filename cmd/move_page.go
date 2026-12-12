@@ -38,8 +38,8 @@ func init() {
 	moveCmd.AddCommand(movePageCmd)
 	movePageCmd.Flags().Int64VarP(&movePageOpts.id, "id", "i", 0, "ID of the page to move (required)")
 	movePageCmd.Flags().Int64VarP(&movePageOpts.parentID, "parent-id", "p", 0, "ID of the new parent page (required)")
-	movePageCmd.MarkFlagRequired("id")
-	movePageCmd.MarkFlagRequired("parent-id")
+	_ = movePageCmd.MarkFlagRequired("id")
+	_ = movePageCmd.MarkFlagRequired("parent-id")
 }
 
 func runMovePage(_ *cobra.Command, _ []string) error {

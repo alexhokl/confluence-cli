@@ -29,7 +29,7 @@ Examples:
 func init() {
 	listCmd.AddCommand(listAttachmentsCmd)
 	listAttachmentsCmd.Flags().Int64VarP(&listAttachmentsPageID, "page-id", "i", 0, "Page ID (required)")
-	listAttachmentsCmd.MarkFlagRequired("page-id")
+	_ = listAttachmentsCmd.MarkFlagRequired("page-id")
 }
 
 func runListAttachments(_ *cobra.Command, _ []string) error {

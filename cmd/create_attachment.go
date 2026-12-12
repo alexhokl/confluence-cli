@@ -44,8 +44,8 @@ func init() {
 	createAttachmentCmd.Flags().Int64VarP(&createAttachmentPageID, "page-id", "i", 0, "Page ID (required)")
 	createAttachmentCmd.Flags().StringVarP(&createAttachmentFile, "file", "f", "", "Path of the file to upload (required)")
 	createAttachmentCmd.Flags().StringVarP(&createAttachmentComment, "comment", "m", "", "Comment of the attachment version")
-	createAttachmentCmd.MarkFlagRequired("page-id")
-	createAttachmentCmd.MarkFlagRequired("file")
+	_ = createAttachmentCmd.MarkFlagRequired("page-id")
+	_ = createAttachmentCmd.MarkFlagRequired("file")
 }
 
 // attachmentUploadResult holds the attachment returned by the upload API.

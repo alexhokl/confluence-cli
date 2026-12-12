@@ -45,7 +45,7 @@ func init() {
 	deleteCmd.AddCommand(deletePageCmd)
 	deletePageCmd.Flags().Int64VarP(&deletePageOpts.id, "id", "i", 0, "Page ID (required)")
 	deletePageCmd.Flags().BoolVar(&deletePageOpts.purge, "purge", false, "Permanently delete a page that is already in the trash")
-	deletePageCmd.MarkFlagRequired("id")
+	_ = deletePageCmd.MarkFlagRequired("id")
 }
 
 func runDeletePage(_ *cobra.Command, _ []string) error {

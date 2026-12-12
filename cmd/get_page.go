@@ -65,7 +65,7 @@ func init() {
 	getPageCmd.Flags().StringVarP(&getPageOpts.format, "format", "f", "storage", "Content format (storage, atlas_doc_format, view, md)")
 	getPageCmd.Flags().BoolVar(&getPageOpts.noImages, "no-images", false, "Do not display images inline")
 	getPageCmd.Flags().BoolVar(&getPageOpts.view, "view", false, "Open the page in the default web browser")
-	getPageCmd.MarkFlagRequired("id")
+	_ = getPageCmd.MarkFlagRequired("id")
 }
 
 func runGetPage(_ *cobra.Command, _ []string) error {

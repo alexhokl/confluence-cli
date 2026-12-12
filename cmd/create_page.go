@@ -41,7 +41,7 @@ func init() {
 	createPageCmd.Flags().Int64VarP(&createPageSpaceID, "space-id", "", 0, "Space ID")
 	createPageCmd.Flags().StringVarP(&createPageSpaceKey, "space-key", "s", "", "Space key")
 	createPageCmd.Flags().Int64VarP(&createPageParentID, "parent-id", "p", 0, "Parent page ID (optional)")
-	createPageCmd.MarkFlagRequired("title")
+	_ = createPageCmd.MarkFlagRequired("title")
 }
 
 func runCreatePage(_ *cobra.Command, _ []string) error {

@@ -45,8 +45,8 @@ func init() {
 	getAttachmentCmd.Flags().StringVarP(&getAttachmentOpts.name, "name", "n", "", "File name of the attachment (required)")
 	getAttachmentCmd.Flags().StringVarP(&getAttachmentOpts.output, "output", "o", "", "Path to save the file to (default: the attachment name)")
 	getAttachmentCmd.Flags().BoolVar(&getAttachmentOpts.force, "force", false, "Overwrite the output file if it exists")
-	getAttachmentCmd.MarkFlagRequired("page-id")
-	getAttachmentCmd.MarkFlagRequired("name")
+	_ = getAttachmentCmd.MarkFlagRequired("page-id")
+	_ = getAttachmentCmd.MarkFlagRequired("name")
 }
 
 func runGetAttachment(_ *cobra.Command, _ []string) error {

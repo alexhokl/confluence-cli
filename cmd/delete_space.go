@@ -24,7 +24,7 @@ This operation is irreversible. The space and all its contents will be permanent
 func init() {
 	deleteCmd.AddCommand(deleteSpaceCmd)
 	deleteSpaceCmd.Flags().StringVarP(&deleteSpaceKey, "key", "k", "", "Space key to delete (required)")
-	deleteSpaceCmd.MarkFlagRequired("key")
+	_ = deleteSpaceCmd.MarkFlagRequired("key")
 }
 
 func runDeleteSpace(_ *cobra.Command, _ []string) error {
