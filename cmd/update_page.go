@@ -312,7 +312,7 @@ func openEditor(content string) (string, error) {
 	}
 
 	// Read modified content
-	modifiedContent, err := os.ReadFile(tmpPath)
+	modifiedContent, err := os.ReadFile(filepath.Clean(tmpPath))
 	if err != nil {
 		return "", fmt.Errorf("failed to read modified content: %w", err)
 	}

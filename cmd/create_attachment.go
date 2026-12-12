@@ -101,7 +101,7 @@ func uploadAttachment(
 	pageID int64,
 	filePath, comment string,
 ) (attachmentUploadResult, error) {
-	file, err := os.Open(filePath)
+	file, err := os.Open(filepath.Clean(filePath))
 	if err != nil {
 		return attachmentUploadResult{}, fmt.Errorf("failed to open file: %w", err)
 	}
