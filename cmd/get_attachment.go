@@ -88,7 +88,7 @@ func runGetAttachment(_ *cobra.Command, _ []string) error {
 		return err
 	}
 
-	if err := os.WriteFile(output, data, 0o644); err != nil {
+	if err := os.WriteFile(output, data, 0o600); err != nil {
 		return fmt.Errorf("failed to write %s: %w", output, err)
 	}
 
