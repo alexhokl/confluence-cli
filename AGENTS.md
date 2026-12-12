@@ -147,6 +147,25 @@ Confluence Cloud API uses API tokens. Store credentials securely:
 - Use environment variables: `CONFLUENCE_API_TOKEN`, `CONFLUENCE_USER`, `CONFLUENCE_URL`
 - Support config file in `~/.config/confluence-cli/config.yaml`
 
+### API URLs and tests
+
+- Every API call builds its URL from `confluenceBaseURL()` (`cmd/client.go`,
+  `https://<organization>.atlassian.net/wiki`): `newAPIClient()` for the
+  generated v2 client (`/api/v2`) and the raw v1 requests (`/rest/api/...`,
+  attachment downloads). Never hard-code `atlassian.net`, or tests cannot
+  reach the call.
+- Commands are tested end to end against a fake Confluence site:
+  `useFakeSite(t)` (`cmd/fake_site_test.go`) sets `siteURL` to an `httptest`
+  server and the credentials in viper. Register responses with
+  `handleJSON`/`handleStatus`/`handleError("METHOD /path")`, where the path is
+  relative to `/wiki` (e.g. `GET /api/v2/pages/123`); an unregistered request
+  fails the test. Assert requests with `lastRequestTo`/`requestsTo` and
+  `decodeBody`.
+- Command options are package-level variables: set them after
+  `restore(t, &variable)`. Capture output with `captureOutput`, which also
+  turns colours off.
+- `get page --view` opens the browser through `openURL`; tests replace it.
+
 ## Common Tasks for Agents
 
 1. **Adding a new command**: Create file in `cmd/`, register with root command
