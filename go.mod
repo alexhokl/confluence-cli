@@ -7,7 +7,7 @@ replace github.com/alexhokl/confluence-cli/swagger => ./swagger
 require (
 	github.com/JohannesKaufmann/html-to-markdown/v2 v2.5.0
 	github.com/alexhokl/confluence-cli/swagger v0.0.0-00010101000000-000000000000
-	github.com/alexhokl/helper v0.0.102
+	github.com/alexhokl/helper v0.0.103
 	github.com/fatih/color v1.18.0
 	github.com/mattn/go-runewidth v0.0.14
 	github.com/spf13/cobra v1.10.2
