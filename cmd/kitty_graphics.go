@@ -51,8 +51,8 @@ func supportsKittyGraphics() bool {
 // The image data should be in PNG, JPEG, or GIF format.
 // Returns an error if the image cannot be decoded or displayed.
 func displayImageKitty(imageData []byte) error {
-	// Decode image to get dimensions for proper display
-	img, format, err := image.DecodeConfig(bytes.NewReader(imageData))
+	// Read the header of the image to get its format
+	_, format, err := image.DecodeConfig(bytes.NewReader(imageData))
 	if err != nil {
 		return fmt.Errorf("failed to decode image: %w", err)
 	}
@@ -74,28 +74,6 @@ func displayImageKitty(imageData []byte) error {
 		imageData = buf.Bytes()
 	default:
 		return fmt.Errorf("unsupported image format: %s", format)
-	}
-
-	// Limit image display size to reasonable terminal dimensions
-	maxWidth := 80  // columns (approximate)
-	maxHeight := 24 // rows (approximate)
-
-	displayWidth := img.Width
-	displayHeight := img.Height
-
-	// Scale down if image is too large (assuming ~10 pixels per character)
-	pixelsPerCol := 10
-	pixelsPerRow := 20
-
-	if displayWidth > maxWidth*pixelsPerCol {
-		scale := float64(maxWidth*pixelsPerCol) / float64(displayWidth)
-		displayWidth = maxWidth * pixelsPerCol
-		displayHeight = int(float64(displayHeight) * scale)
-	}
-	if displayHeight > maxHeight*pixelsPerRow {
-		scale := float64(maxHeight*pixelsPerRow) / float64(displayHeight)
-		displayHeight = maxHeight * pixelsPerRow
-		displayWidth = int(float64(displayWidth) * scale)
 	}
 
 	// Encode image data as base64
@@ -247,7 +225,7 @@ func downloadAttachment(
 	if err != nil {
 		return nil, fmt.Errorf("failed to download attachment: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("failed to download attachment: status %d", resp.StatusCode)

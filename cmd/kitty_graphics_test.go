@@ -1,25 +1,10 @@
 package cmd
 
 import (
-	"os"
 	"testing"
 )
 
 func TestSupportsKittyGraphics(t *testing.T) {
-	// Save original environment variables
-	origTermProgram := os.Getenv("TERM_PROGRAM")
-	origTerm := os.Getenv("TERM")
-	origGhosttyResources := os.Getenv("GHOSTTY_RESOURCES_DIR")
-	origKittyWindowID := os.Getenv("KITTY_WINDOW_ID")
-
-	// Restore environment after test
-	defer func() {
-		os.Setenv("TERM_PROGRAM", origTermProgram)
-		os.Setenv("TERM", origTerm)
-		os.Setenv("GHOSTTY_RESOURCES_DIR", origGhosttyResources)
-		os.Setenv("KITTY_WINDOW_ID", origKittyWindowID)
-	}()
-
 	tests := []struct {
 		name              string
 		termProgram       string
@@ -72,25 +57,11 @@ func TestSupportsKittyGraphics(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// Clear all relevant env vars
-			os.Unsetenv("TERM_PROGRAM")
-			os.Unsetenv("TERM")
-			os.Unsetenv("GHOSTTY_RESOURCES_DIR")
-			os.Unsetenv("KITTY_WINDOW_ID")
-
-			// Set test-specific env vars
-			if tt.termProgram != "" {
-				os.Setenv("TERM_PROGRAM", tt.termProgram)
-			}
-			if tt.term != "" {
-				os.Setenv("TERM", tt.term)
-			}
-			if tt.ghosttyResources != "" {
-				os.Setenv("GHOSTTY_RESOURCES_DIR", tt.ghosttyResources)
-			}
-			if tt.kittyWindowID != "" {
-				os.Setenv("KITTY_WINDOW_ID", tt.kittyWindowID)
-			}
+			// Set every variable, so none leaks in from the running terminal
+			t.Setenv("TERM_PROGRAM", tt.termProgram)
+			t.Setenv("TERM", tt.term)
+			t.Setenv("GHOSTTY_RESOURCES_DIR", tt.ghosttyResources)
+			t.Setenv("KITTY_WINDOW_ID", tt.kittyWindowID)
 
 			result := supportsKittyGraphics()
 			if result != tt.expectedSupported {

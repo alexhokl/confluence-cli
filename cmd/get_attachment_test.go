@@ -21,13 +21,13 @@ func newAttachmentServer(t *testing.T) *httptest.Server {
 		w.Header().Set("Content-Type", "application/json")
 		switch {
 		case r.URL.Query().Get("cursor") == "" && name == "":
-			fmt.Fprint(w, `{"results":[{"id":"att1","title":"a.png","mediaType":"image/png","fileSize":3,"downloadLink":"/download/attachments/123/a.png"}],"_links":{"next":"/wiki/api/v2/pages/123/attachments?cursor=c2"}}`)
+			_, _ = fmt.Fprint(w, `{"results":[{"id":"att1","title":"a.png","mediaType":"image/png","fileSize":3,"downloadLink":"/download/attachments/123/a.png"}],"_links":{"next":"/wiki/api/v2/pages/123/attachments?cursor=c2"}}`)
 		case r.URL.Query().Get("cursor") == "c2":
-			fmt.Fprint(w, `{"results":[{"id":"att2","title":"b.zip","mediaType":"application/zip","fileSize":10}],"_links":{}}`)
+			_, _ = fmt.Fprint(w, `{"results":[{"id":"att2","title":"b.zip","mediaType":"application/zip","fileSize":10}],"_links":{}}`)
 		case name == "a.png":
-			fmt.Fprint(w, `{"results":[{"id":"att1","title":"a.png","downloadLink":"/download/attachments/123/a.png"}],"_links":{}}`)
+			_, _ = fmt.Fprint(w, `{"results":[{"id":"att1","title":"a.png","downloadLink":"/download/attachments/123/a.png"}],"_links":{}}`)
 		default:
-			fmt.Fprint(w, `{"results":[],"_links":{}}`)
+			_, _ = fmt.Fprint(w, `{"results":[],"_links":{}}`)
 		}
 	})
 	mux.HandleFunc("/wiki/download/attachments/123/a.png", func(w http.ResponseWriter, r *http.Request) {
@@ -35,7 +35,7 @@ func newAttachmentServer(t *testing.T) *httptest.Server {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
-		fmt.Fprint(w, "PNG")
+		_, _ = fmt.Fprint(w, "PNG")
 	})
 	return httptest.NewServer(mux)
 }

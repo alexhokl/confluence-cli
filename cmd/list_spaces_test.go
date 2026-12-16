@@ -162,11 +162,11 @@ func TestPrintSpaces(t *testing.T) {
 
 			printSpaces(tt.spaces)
 
-			w.Close()
+			_ = w.Close()
 			os.Stdout = oldStdout
 
 			var buf bytes.Buffer
-			io.Copy(&buf, r)
+			_, _ = io.Copy(&buf, r)
 			output := buf.String()
 
 			for _, expected := range tt.expectedOutput {

@@ -297,7 +297,7 @@ func openEditor(content string) (string, error) {
 		return "", fmt.Errorf("failed to create temporary file: %w", err)
 	}
 	tmpPath := tmpFile.Name()
-	defer os.Remove(tmpPath)
+	defer func() { _ = os.Remove(tmpPath) }()
 
 	// Write content to temporary file
 	if _, err := tmpFile.WriteString(content); err != nil {

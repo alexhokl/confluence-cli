@@ -238,11 +238,11 @@ func TestPrintPageTree(t *testing.T) {
 
 			printPageTree(tt.pages, nil, "", "")
 
-			w.Close()
+			_ = w.Close()
 			os.Stdout = oldStdout
 
 			var buf bytes.Buffer
-			io.Copy(&buf, r)
+			_, _ = io.Copy(&buf, r)
 			output := buf.String()
 
 			for _, expected := range tt.expectedOutput {
@@ -283,11 +283,11 @@ func TestPrintNode(t *testing.T) {
 
 	printNode(root, "", true, yellow, cyan)
 
-	w.Close()
+	_ = w.Close()
 	os.Stdout = oldStdout
 
 	var buf bytes.Buffer
-	io.Copy(&buf, r)
+	_, _ = io.Copy(&buf, r)
 	output := buf.String()
 
 	// Check output contains expected elements
@@ -420,11 +420,11 @@ func TestPrintPageTreeWithTitleFilter(t *testing.T) {
 
 			printPageTree(tt.pages, nil, tt.titleFilter, "")
 
-			w.Close()
+			_ = w.Close()
 			os.Stdout = oldStdout
 
 			var buf bytes.Buffer
-			io.Copy(&buf, r)
+			_, _ = io.Copy(&buf, r)
 			output := buf.String()
 
 			for _, expected := range tt.expectedOutput {
@@ -657,11 +657,11 @@ func TestPrintPageTreeOrphanedPages(t *testing.T) {
 
 	printPageTree(pages, nil, "", "")
 
-	w.Close()
+	_ = w.Close()
 	os.Stdout = oldStdout
 
 	var buf bytes.Buffer
-	io.Copy(&buf, r)
+	_, _ = io.Copy(&buf, r)
 	output := buf.String()
 
 	// Both pages should be treated as root nodes
@@ -762,11 +762,11 @@ func TestPrintPageTreeWithParentID(t *testing.T) {
 
 			printPageTree(tt.pages, nil, "", tt.parentID)
 
-			w.Close()
+			_ = w.Close()
 			os.Stdout = oldStdout
 
 			var buf bytes.Buffer
-			io.Copy(&buf, r)
+			_, _ = io.Copy(&buf, r)
 			output := buf.String()
 
 			for _, expected := range tt.expectedOutput {
@@ -818,11 +818,11 @@ func TestPrintPageTreeWithParentIDAndTitleFilter(t *testing.T) {
 	// Show subtree from "Documentation" and filter by "guide"
 	printPageTree(pages, nil, "guide", "2")
 
-	w.Close()
+	_ = w.Close()
 	os.Stdout = oldStdout
 
 	var buf bytes.Buffer
-	io.Copy(&buf, r)
+	_, _ = io.Copy(&buf, r)
 	output := buf.String()
 
 	// Should show Documentation (parent) and User Guide (matches)

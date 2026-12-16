@@ -121,7 +121,7 @@ func TestUploadAttachment(t *testing.T) {
 		if err != nil {
 			t.Fatalf("failed to read form file: %v", err)
 		}
-		defer file.Close()
+		defer func() { _ = file.Close() }()
 		if header.Filename != "diagram.png" {
 			t.Errorf("expected file name 'diagram.png', got '%s'", header.Filename)
 		}
@@ -137,7 +137,7 @@ func TestUploadAttachment(t *testing.T) {
 		}
 
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"results":[{"id":"att456","title":"diagram.png"}],"size":1}`))
+		_, _ = w.Write([]byte(`{"results":[{"id":"att456","title":"diagram.png"}],"size":1}`))
 	}))
 	defer server.Close()
 
@@ -161,7 +161,7 @@ func TestUploadAttachmentErrorStatus(t *testing.T) {
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusForbidden)
-		w.Write([]byte(`{"message":"not permitted"}`))
+		_, _ = w.Write([]byte(`{"message":"not permitted"}`))
 	}))
 	defer server.Close()
 

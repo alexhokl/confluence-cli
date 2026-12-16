@@ -48,7 +48,7 @@ func runDeleteSpace(_ *cobra.Command, _ []string) error {
 	if err != nil {
 		return fmt.Errorf("failed to delete space: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	switch resp.StatusCode {
 	case http.StatusAccepted, http.StatusNoContent:

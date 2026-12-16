@@ -78,17 +78,17 @@ func (t *tableWriter) flush() {
 	// Write rows with proper padding
 	for _, row := range t.rows {
 		for i, cell := range row {
-			fmt.Fprint(t.out, cell)
+			_, _ = fmt.Fprint(t.out, cell)
 
 			// Add padding (except for last column)
 			if i < len(row)-1 {
 				visibleWidth := runewidth.StringWidth(stripAnsi(cell))
 				padding := colWidths[i] - visibleWidth + t.padding
 				for j := 0; j < padding; j++ {
-					fmt.Fprint(t.out, string(t.padChar))
+					_, _ = fmt.Fprint(t.out, string(t.padChar))
 				}
 			}
 		}
-		fmt.Fprintln(t.out)
+		_, _ = fmt.Fprintln(t.out)
 	}
 }

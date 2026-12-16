@@ -105,7 +105,7 @@ func uploadAttachment(
 	if err != nil {
 		return attachmentUploadResult{}, fmt.Errorf("failed to open file: %w", err)
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	var body bytes.Buffer
 	writer := multipart.NewWriter(&body)
@@ -143,7 +143,7 @@ func uploadAttachment(
 	if err != nil {
 		return attachmentUploadResult{}, fmt.Errorf("failed to upload attachment: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	respBody, err := io.ReadAll(resp.Body)
 	if err != nil {

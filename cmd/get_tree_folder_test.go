@@ -42,7 +42,7 @@ func capturePageTree(t *testing.T, pages []swagger.PageBulk, folders []folderInf
 	r, w, _ := os.Pipe()
 	os.Stdout = w
 	printPageTree(pages, folders, titleFilter, parentID)
-	w.Close()
+	_ = w.Close()
 	os.Stdout = oldStdout
 
 	var buf bytes.Buffer
